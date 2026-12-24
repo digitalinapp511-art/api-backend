@@ -1,4 +1,5 @@
- const User = require("../models/User");
+
+const User = require("../models/User");
 const Subscription = require("../models/Subscription");
 
 const bcrypt = require("bcryptjs");
@@ -107,7 +108,29 @@ const login = async (req, res) => {
             });
         }
 
-        // Generate JWT Token
+        // =================================
+        // CHECK BLOCKED USER
+        // =================================
+
+        if (user.isBlocked) {
+            return res.status(403).json({
+                success: false,
+                message: "Your account has been blocked. Please contact admin."
+            });
+        }
+
+        // =================================
+        // UPDATE LAST LOGIN
+        // =================================
+
+        user.lastLoginAt = new Date();
+
+        await user.save();
+
+        // =================================
+        // GENERATE JWT TOKEN
+        // =================================
+
         const token = jwt.sign(
             {
                 id: user._id

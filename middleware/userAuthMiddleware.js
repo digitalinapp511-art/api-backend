@@ -1,10 +1,8 @@
-
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
 const userAuthMiddleware = async (req, res, next) => {
     try {
-        // Authorization header se token lena
         const authHeader = req.headers.authorization;
 
         if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -14,16 +12,13 @@ const userAuthMiddleware = async (req, res, next) => {
             });
         }
 
-        // Bearer ke baad wala token
         const token = authHeader.split(" ")[1];
 
-        // JWT token verify karna
         const decoded = jwt.verify(
             token,
             process.env.JWT_SECRET
         );
 
-        // Token se user ID nikalna
         const userId = decoded.id || decoded._id || decoded.userId;
 
         if (!userId) {
@@ -33,7 +28,6 @@ const userAuthMiddleware = async (req, res, next) => {
             });
         }
 
-        // Database mein user find karna
         const user = await User.findById(userId).select("-password");
 
         if (!user) {
@@ -43,7 +37,14 @@ const userAuthMiddleware = async (req, res, next) => {
             });
         }
 
-        // User data request ke saath attach karna
+        // Check blocked status on every protected request
+        if (user.isBlocked) {
+            return res.status(403).json({
+                success: false,
+                message: "Your account has been blocked"
+            });
+        }
+
         req.user = user;
 
         next();

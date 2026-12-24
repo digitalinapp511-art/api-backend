@@ -19,6 +19,18 @@ const userSchema = new mongoose.Schema(
         password: {
             type: String,
             required: true
+        },
+
+        // Admin user ko block/unblock kar sakega
+        isBlocked: {
+            type: Boolean,
+            default: false
+        },
+
+        // User ka last successful login
+        lastLoginAt: {
+            type: Date,
+            default: null
         }
     },
     { timestamps: true }
