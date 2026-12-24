@@ -131,6 +131,13 @@ const login = async (req, res) => {
         // GENERATE JWT TOKEN
         // =================================
 
+        if (!process.env.JWT_SECRET) {
+            return res.status(500).json({
+                success: false,
+                message: "Server configuration error: JWT_SECRET is missing in environment variables."
+            });
+        }
+
         const token = jwt.sign(
             {
                 id: user._id

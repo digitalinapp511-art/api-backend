@@ -35,6 +35,8 @@ const vratKathaRoutes = require("./routes/vratKathaRoutes");
 const balSanskarRoutes = require("./routes/balSanskarRoutes");
 const panchangRoutes = require("./routes/panchangRoutes");
 const progressRoutes = require("./routes/progressRoutes");
+const aiRoutes = require("./routes/aiRoutes");
+const shlokaRoutes = require("./routes/shlokaRoutes");
 
 const app = express();
 
@@ -44,6 +46,10 @@ app.use(express.json());
 
 // Database Connection
 connectDB();
+
+if (!process.env.JWT_SECRET) {
+    console.warn("WARNING: JWT_SECRET is not set. Admin/User login will fail until configured.");
+}
 
 // Authentication Routes
 app.use("/api/auth", authRoutes);
@@ -74,6 +80,8 @@ app.use("/api/quiz", quizRoutes);
 app.use("/api/vrat-katha", vratKathaRoutes);
 app.use("/api/bal-sanskar", balSanskarRoutes);
 app.use("/api/panchang", panchangRoutes);
+app.use("/api/ai", aiRoutes);
+app.use("/api/shlokas", shlokaRoutes);
 app.use("/api", progressRoutes);
 
 // Health Check
