@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 const Wallpaper = require("../models/Wallpaper");
 const Category = require("../models/Category");
@@ -15,6 +16,7 @@ const uploadToCloudinary = (buffer) => {
                 if (error) {
                     return reject(error);
                 }
+
                 resolve(result);
             }
         );
@@ -23,39 +25,74 @@ const uploadToCloudinary = (buffer) => {
     });
 };
 
-// Helper: Resolve category ID and title from request body
+// Resolve Category ID or Category Name
 const resolveCategory = async (categoryInput) => {
     if (!categoryInput || String(categoryInput).trim() === "") {
-        return { category: null, categoryName: "" };
+        return {
+            category: null,
+            categoryName: ""
+        };
     }
+
     const raw = String(categoryInput).trim();
+
+    // Find Category using MongoDB ID
     if (mongoose.isValidObjectId(raw)) {
         const found = await Category.findById(raw).select("_id title");
+
         if (!found) {
             return { error: "Selected category not found" };
         }
-        return { category: found._id, categoryName: found.title };
+
+        return {
+            category: found._id,
+            categoryName: found.title
+        };
     }
-    // Also support matching by exact category title (case-insensitive)
+
+    // Find Category using exact title
     const byTitle = await Category.findOne({
-        title: { $regex: `^${raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" }
+        title: {
+            $regex: `^${raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+            $options: "i"
+        }
     }).select("_id title");
+
     if (byTitle) {
-        return { category: byTitle._id, categoryName: byTitle.title };
+        return {
+            category: byTitle._id,
+            categoryName: byTitle.title
+        };
     }
-    return { category: null, categoryName: raw };
+
+    return {
+        error: "Selected category not found"
+    };
 };
 
 // ADD WALLPAPER (ADMIN)
 exports.addWallpaper = async (req, res) => {
     try {
         const { title } = req.body;
-        const categoryInput = req.body.category || req.body.categoryId || req.body.categoryName;
+
+        const categoryInput =
+            req.body.category ||
+            req.body.categoryId ||
+            req.body.categoryName;
 
         if (typeof title !== "string" || !title.trim()) {
             return res.status(400).json({
                 success: false,
                 message: "Wallpaper title is required"
+            });
+        }
+
+        const catResult = await resolveCategory(categoryInput);
+
+        if (catResult.error) {
+            return res.status(400).json({
+                success: false,
+                message: catResult.error
             });
         }
 
@@ -66,15 +103,9 @@ exports.addWallpaper = async (req, res) => {
             });
         }
 
-        const catResult = await resolveCategory(categoryInput);
-        if (catResult.error) {
-            return res.status(400).json({
-                success: false,
-                message: catResult.error
-            });
-        }
-
-        const uploadedImage = await uploadToCloudinary(req.file.buffer);
+        const uploadedImage = await uploadToCloudinary(
+            req.file.buffer
+        );
 
         const created = await Wallpaper.create({
             title: title.trim(),
@@ -86,13 +117,15 @@ exports.addWallpaper = async (req, res) => {
             }
         });
 
-        const wallpaper = await Wallpaper.findById(created._id).populate("category", "title image");
+        const wallpaper = await Wallpaper.findById(created._id)
+            .populate("category", "title image");
 
         res.status(201).json({
             success: true,
             message: "Wallpaper uploaded successfully",
             wallpaper
         });
+
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -101,14 +134,22 @@ exports.addWallpaper = async (req, res) => {
     }
 };
 
-// GET ALL WALLPAPERS (PUBLIC - supports ?category=<id_or_title>)
+// GET ALL WALLPAPERS (PUBLIC)
 exports.getAllWallpapers = async (req, res) => {
     try {
         const filter = {};
-        const queryCat = req.query.category || req.query.categoryId;
 
-        if (queryCat && String(queryCat).trim() !== "" && String(queryCat).toLowerCase() !== "all") {
+        const queryCat =
+            req.query.category ||
+            req.query.categoryId;
+
+        if (
+            queryCat &&
+            String(queryCat).trim() !== "" &&
+            String(queryCat).toLowerCase() !== "all"
+        ) {
             const raw = String(queryCat).trim();
+
             if (mongoose.isValidObjectId(raw)) {
                 filter.category = raw;
             } else {
@@ -128,6 +169,7 @@ exports.getAllWallpapers = async (req, res) => {
             total: wallpapers.length,
             wallpapers
         });
+
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -139,7 +181,8 @@ exports.getAllWallpapers = async (req, res) => {
 // GET SINGLE WALLPAPER (PUBLIC)
 exports.getWallpaperById = async (req, res) => {
     try {
-        const wallpaper = await Wallpaper.findById(req.params.id).populate("category", "title image");
+        const wallpaper = await Wallpaper.findById(req.params.id)
+            .populate("category", "title image");
 
         if (!wallpaper) {
             return res.status(404).json({
@@ -152,6 +195,7 @@ exports.getWallpaperById = async (req, res) => {
             success: true,
             wallpaper
         });
+
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -164,6 +208,7 @@ exports.getWallpaperById = async (req, res) => {
 exports.updateWallpaper = async (req, res) => {
     try {
         const { title } = req.body;
+
         const categoryInput =
             req.body.category !== undefined
                 ? req.body.category
@@ -187,24 +232,33 @@ exports.updateWallpaper = async (req, res) => {
                     message: "Wallpaper title cannot be empty"
                 });
             }
+
             wallpaper.title = title.trim();
         }
 
         if (categoryInput !== undefined) {
             const catResult = await resolveCategory(categoryInput);
+
             if (catResult.error) {
                 return res.status(400).json({
                     success: false,
                     message: catResult.error
                 });
             }
+
             wallpaper.category = catResult.category;
             wallpaper.categoryName = catResult.categoryName;
         }
 
         if (req.file) {
-            const uploadedImage = await uploadToCloudinary(req.file.buffer);
-            await cloudinary.uploader.destroy(wallpaper.image.public_id);
+            const uploadedImage = await uploadToCloudinary(
+                req.file.buffer
+            );
+
+            await cloudinary.uploader.destroy(
+                wallpaper.image.public_id
+            );
+
             wallpaper.image = {
                 url: uploadedImage.secure_url,
                 public_id: uploadedImage.public_id
@@ -212,13 +266,17 @@ exports.updateWallpaper = async (req, res) => {
         }
 
         await wallpaper.save();
-        const populated = await Wallpaper.findById(wallpaper._id).populate("category", "title image");
+
+        const updatedWallpaper = await Wallpaper.findById(
+            wallpaper._id
+        ).populate("category", "title image");
 
         res.status(200).json({
             success: true,
             message: "Wallpaper updated successfully",
-            wallpaper: populated
+            wallpaper: updatedWallpaper
         });
+
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -239,13 +297,17 @@ exports.deleteWallpaper = async (req, res) => {
             });
         }
 
-        await cloudinary.uploader.destroy(wallpaper.image.public_id);
+        await cloudinary.uploader.destroy(
+            wallpaper.image.public_id
+        );
+
         await wallpaper.deleteOne();
 
         res.status(200).json({
             success: true,
             message: "Wallpaper deleted successfully"
         });
+
     } catch (error) {
         res.status(500).json({
             success: false,

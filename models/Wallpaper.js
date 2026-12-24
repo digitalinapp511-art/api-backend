@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const wallpaperSchema = new mongoose.Schema(
