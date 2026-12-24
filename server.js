@@ -26,6 +26,16 @@ const subscriptionRoutes = require("./routes/subscriptionRoutes");
 const prayerRoutes = require("./routes/prayerRoutes");
 const bhajanRoutes = require("./routes/bhajanRoutes");
 
+// New Feature Routes
+const posterRoutes = require("./routes/posterRoutes");
+const statusReelRoutes = require("./routes/statusReelRoutes");
+const templeRoutes = require("./routes/templeRoutes");
+const quizRoutes = require("./routes/quizRoutes");
+const vratKathaRoutes = require("./routes/vratKathaRoutes");
+const balSanskarRoutes = require("./routes/balSanskarRoutes");
+const panchangRoutes = require("./routes/panchangRoutes");
+const progressRoutes = require("./routes/progressRoutes");
+
 const app = express();
 
 // Middleware
@@ -55,6 +65,16 @@ app.use("/api/payment", paymentRoutes);
 app.use("/api/subscription", subscriptionRoutes);
 app.use("/api/prayers", prayerRoutes);
 app.use("/api/bhajans", bhajanRoutes);
+
+// New Feature APIs
+app.use("/api/posters", posterRoutes);
+app.use("/api/status-reels", statusReelRoutes);
+app.use("/api/temples", templeRoutes);
+app.use("/api/quiz", quizRoutes);
+app.use("/api/vrat-katha", vratKathaRoutes);
+app.use("/api/bal-sanskar", balSanskarRoutes);
+app.use("/api/panchang", panchangRoutes);
+app.use("/api", progressRoutes);
 
 // Health Check
 app.get("/", (req, res) => {
