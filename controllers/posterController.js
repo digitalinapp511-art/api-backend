@@ -15,7 +15,7 @@ exports.getAllPosters = async (req, res) => {
 
 exports.createPoster = async (req, res) => {
     try {
-        const { title, quote, category, imageUrl, frameStyle, order } = req.body;
+        const { title, quote, category, imageUrl, frameStyle, order } = req.body || {};
         if (!title || !quote || !imageUrl) {
             return res.status(400).json({
                 success: false,
@@ -40,7 +40,7 @@ exports.updatePoster = async (req, res) => {
     try {
         const poster = await PosterTemplate.findByIdAndUpdate(
             req.params.id,
-            req.body,
+            req.body || {},
             { new: true, runValidators: true }
         );
         if (!poster) {

@@ -19,7 +19,7 @@ exports.getQuestions = async (req, res) => {
 
 exports.createQuestion = async (req, res) => {
     try {
-        const { category, question, options, correctIndex, explanation, difficulty } = req.body;
+        const { category, question, options, correctIndex, explanation, difficulty } = req.body || {};
         if (!category || !question || !Array.isArray(options) || options.length < 2 || correctIndex === undefined) {
             return res.status(400).json({
                 success: false,
@@ -60,7 +60,8 @@ exports.deleteQuestion = async (req, res) => {
 
 exports.submitQuizScore = async (req, res) => {
     try {
-        const { answers } = req.body; // [{ questionId, selectedIndex }]
+        const body = req.body || {};
+        const { answers } = body; // [{ questionId, selectedIndex }]
         let score = 0;
         let correctCount = 0;
 
@@ -75,8 +76,8 @@ exports.submitQuizScore = async (req, res) => {
                     score += 10;
                 }
             }
-        } else if (typeof req.body.score === "number" && req.body.score >= 0) {
-            score = Math.min(req.body.score, 500);
+        } else if (typeof body.score === "number" && body.score >= 0) {
+            score = Math.min(body.score, 500);
         }
 
         const progress = await UserProgress.findOneAndUpdate(

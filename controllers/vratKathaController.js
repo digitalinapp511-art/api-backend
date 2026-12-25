@@ -27,7 +27,7 @@ exports.getVratKathaById = async (req, res) => {
 
 exports.createVratKatha = async (req, res) => {
     try {
-        const { slug, title, day, imageUrl, katha, vidhi, samagri } = req.body;
+        const { slug, title, day, imageUrl, katha, vidhi, samagri } = req.body || {};
         if (!slug || !title || !day || !katha) {
             return res.status(400).json({
                 success: false,
@@ -48,7 +48,7 @@ exports.updateVratKatha = async (req, res) => {
     try {
         const updated = await VratKatha.findByIdAndUpdate(
             req.params.id,
-            req.body,
+            req.body || {},
             { new: true, runValidators: true }
         );
         if (!updated) {

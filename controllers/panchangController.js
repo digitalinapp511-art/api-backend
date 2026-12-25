@@ -58,7 +58,7 @@ exports.getShubhMuhurats = (req, res) => {
 };
 
 exports.calculateKundli = (req, res) => {
-    const { name = "भक्त", dob } = req.body;
+    const { name = "भक्त", dob } = req.body || {};
     if (!dob) {
         return res.status(400).json({
             success: false,

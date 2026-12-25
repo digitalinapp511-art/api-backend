@@ -27,7 +27,7 @@ exports.getTempleById = async (req, res) => {
 
 exports.createTemple = async (req, res) => {
     try {
-        const { name, city, state, timing, nextAarti, imageUrl, liveUrl, status, order } = req.body;
+        const { name, city, state, timing, nextAarti, imageUrl, liveUrl, status, order } = req.body || {};
         if (!name || !city || !state || !imageUrl) {
             return res.status(400).json({
                 success: false,
@@ -55,7 +55,7 @@ exports.updateTemple = async (req, res) => {
     try {
         const temple = await Temple.findByIdAndUpdate(
             req.params.id,
-            req.body,
+            req.body || {},
             { new: true, runValidators: true }
         );
         if (!temple) {

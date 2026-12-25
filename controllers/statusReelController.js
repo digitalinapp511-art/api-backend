@@ -15,7 +15,7 @@ exports.getAllStatusReels = async (req, res) => {
 
 exports.createStatusReel = async (req, res) => {
     try {
-        const { title, quote, deity, imageUrl, audioUrl } = req.body;
+        const { title, quote, deity, imageUrl, audioUrl } = req.body || {};
         if (!title || !quote || !imageUrl) {
             return res.status(400).json({
                 success: false,

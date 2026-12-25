@@ -15,7 +15,7 @@ exports.getAllItems = async (req, res) => {
 
 exports.createItem = async (req, res) => {
     try {
-        const { type, title, sanskrit, meaning, text, moral, imageUrl, order } = req.body;
+        const { type, title, sanskrit, meaning, text, moral, imageUrl, order } = req.body || {};
         if (!type || !title) {
             return res.status(400).json({
                 success: false,

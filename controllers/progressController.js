@@ -28,18 +28,19 @@ exports.getProgress = async (req, res) => {
 
 exports.updatePreferences = async (req, res) => {
     try {
+        const body = req.body || {};
         const update = {};
-        if (req.body.ishtaDevtaName) update.ishtaDevtaName = String(req.body.ishtaDevtaName).trim();
-        if (req.body.ishtaDevtaMantra) update.ishtaDevtaMantra = String(req.body.ishtaDevtaMantra).trim();
-        if (typeof req.body.jaapTarget === "number" && req.body.jaapTarget > 0) {
-            update.jaapTarget = req.body.jaapTarget;
+        if (body.ishtaDevtaName) update.ishtaDevtaName = String(body.ishtaDevtaName).trim();
+        if (body.ishtaDevtaMantra) update.ishtaDevtaMantra = String(body.ishtaDevtaMantra).trim();
+        if (typeof body.jaapTarget === "number" && body.jaapTarget > 0) {
+            update.jaapTarget = body.jaapTarget;
         }
         if (
-            typeof req.body.gitaBookmarkChapter === "number" &&
-            req.body.gitaBookmarkChapter >= 1 &&
-            req.body.gitaBookmarkChapter <= 18
+            typeof body.gitaBookmarkChapter === "number" &&
+            body.gitaBookmarkChapter >= 1 &&
+            body.gitaBookmarkChapter <= 18
         ) {
-            update.gitaBookmarkChapter = req.body.gitaBookmarkChapter;
+            update.gitaBookmarkChapter = body.gitaBookmarkChapter;
         }
 
         const progress = await UserProgress.findOneAndUpdate(
@@ -55,7 +56,8 @@ exports.updatePreferences = async (req, res) => {
 
 exports.syncJaap = async (req, res) => {
     try {
-        const increment = Math.max(0, Math.min(Number(req.body.increment) || 0, 11000));
+        const body = req.body || {};
+        const increment = Math.max(0, Math.min(Number(body.increment) || 0, 11000));
         const todayStr = new Date().toISOString().slice(0, 10);
         const existing = await getOrCreateProgress(req.user._id);
 
@@ -75,8 +77,8 @@ exports.syncJaap = async (req, res) => {
         }
 
         existing.jaapTotal += increment;
-        if (typeof req.body.jaapTarget === "number" && req.body.jaapTarget > 0) {
-            existing.jaapTarget = req.body.jaapTarget;
+        if (typeof body.jaapTarget === "number" && body.jaapTarget > 0) {
+            existing.jaapTarget = body.jaapTarget;
         }
         await existing.save();
 
@@ -123,8 +125,9 @@ exports.getGlobalJaap = async (req, res) => {
 
 exports.syncLekhan = async (req, res) => {
     try {
-        const countDelta = Math.max(0, Math.min(Number(req.body.countDelta) || 0, 5000));
-        const pagesDelta = Math.max(0, Math.min(Number(req.body.pagesDelta) || 0, 50));
+        const body = req.body || {};
+        const countDelta = Math.max(0, Math.min(Number(body.countDelta) || 0, 5000));
+        const pagesDelta = Math.max(0, Math.min(Number(body.pagesDelta) || 0, 50));
 
         const progress = await UserProgress.findOneAndUpdate(
             { user: req.user._id },
@@ -143,7 +146,7 @@ exports.syncLekhan = async (req, res) => {
 
 exports.toggleSankalpTask = async (req, res) => {
     try {
-        const { taskId, points = 20 } = req.body;
+        const { taskId, points = 20 } = req.body || {};
         if (!taskId) {
             return res.status(400).json({ success: false, message: "taskId is required" });
         }
@@ -203,7 +206,7 @@ exports.getCertificate = async (req, res) => {
 
 exports.toggleFavorite = async (req, res) => {
     try {
-        const { itemId } = req.body;
+        const { itemId } = req.body || {};
         if (!itemId) {
             return res.status(400).json({ success: false, message: "itemId is required" });
         }
@@ -231,7 +234,7 @@ exports.toggleFavorite = async (req, res) => {
 
 exports.saveDownload = async (req, res) => {
     try {
-        const { itemId, title, subtitle, type, imageUrl, audioUrl } = req.body;
+        const { itemId, title, subtitle, type, imageUrl, audioUrl } = req.body || {};
         if (!itemId || !title) {
             return res.status(400).json({ success: false, message: "itemId and title are required" });
         }
