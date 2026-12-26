@@ -1,4 +1,5 @@
-const admin = require("firebase-admin");
+const { initializeApp, getApps, cert, applicationDefault } = require("firebase-admin/app");
+const { getMessaging } = require("firebase-admin/messaging");
 const PushNotificationLog = require("../models/PushNotificationLog");
 
 const VALID_TOPICS = ["all_devotees", "morning_shloka", "evening_aarti", "festival_alerts"];
@@ -11,22 +12,22 @@ const ensureFirebaseInitialized = () => {
     if (firebaseInitAttempted) return firebaseReady;
     firebaseInitAttempted = true;
     try {
-        if (Array.isArray(admin.apps) && admin.apps.length > 0) {
+        if (getApps().length > 0) {
             firebaseReady = true;
             return true;
         }
         const rawJson = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim();
         if (rawJson) {
             const parsed = JSON.parse(rawJson);
-            admin.initializeApp({
-                credential: admin.credential.cert(parsed)
+            initializeApp({
+                credential: cert(parsed)
             });
             firebaseReady = true;
             return true;
         }
         if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-            admin.initializeApp({
-                credential: admin.credential.applicationDefault()
+            initializeApp({
+                credential: applicationDefault()
             });
             firebaseReady = true;
             return true;
@@ -79,7 +80,7 @@ exports.sendBroadcast = async (req, res) => {
 
         if (isReady) {
             try {
-                messageId = await admin.messaging().send({
+                messageId = await getMessaging().send({
                     topic,
                     notification: {
                         title,

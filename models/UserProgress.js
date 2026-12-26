@@ -36,7 +36,10 @@ const userProgressSchema = new mongoose.Schema(
         quizHighScore: { type: Number, default: 0, min: 0 },
         gitaBookmarkChapter: { type: Number, default: 1, min: 1, max: 18 },
         favorites: { type: [String], default: [] },
-        downloads: { type: [downloadEntrySchema], default: [] }
+        downloads: { type: [downloadEntrySchema], default: [] },
+        referralCode: { type: String, unique: true, sparse: true, trim: true },
+        referredBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+        referralCount: { type: Number, default: 0, min: 0 }
     },
     { timestamps: true }
 );
