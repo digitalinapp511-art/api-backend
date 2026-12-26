@@ -15,14 +15,14 @@ exports.getAllStatusReels = async (req, res) => {
 
 exports.createStatusReel = async (req, res) => {
     try {
-        const { title, quote, deity, imageUrl, audioUrl } = req.body || {};
-        if (!title || !quote || !imageUrl) {
+        const { title, quote, deity, imageUrl = "", videoUrl = "", audioUrl = "" } = req.body || {};
+        if (!title || !quote || (!imageUrl && !videoUrl)) {
             return res.status(400).json({
                 success: false,
-                message: "title, quote, and imageUrl are required"
+                message: "title, quote, and either videoUrl or imageUrl are required"
             });
         }
-        const reel = await StatusReel.create({ title, quote, deity, imageUrl, audioUrl });
+        const reel = await StatusReel.create({ title, quote, deity, imageUrl, videoUrl, audioUrl });
         return res.status(201).json({ success: true, reel });
     } catch (error) {
         return res.status(500).json({ success: false, message: error.message });
