@@ -6,23 +6,74 @@ const VALID_TOPICS = ["all_devotees", "morning_shloka", "evening_aarti", "festiv
 const VALID_CATEGORIES = ["shloka", "aarti", "festival", "ekadashi", "general"];
 
 let firebaseReady = false;
-let firebaseInitAttempted = false;
+let firebaseError = "";
+
+const parseServiceAccount = (raw) => {
+    let cleaned = String(raw || "").trim();
+    if (!cleaned) return null;
+
+    // Strip accidental surrounding quotes from hosting UIs
+    if (
+        (cleaned.startsWith("'") && cleaned.endsWith("'")) ||
+        (cleaned.startsWith('"') && cleaned.endsWith('"'))
+    ) {
+        cleaned = cleaned.slice(1, -1).trim();
+    }
+
+    // If not starting with '{', try Base64 decoding
+    if (!cleaned.startsWith("{")) {
+        const decoded = Buffer.from(cleaned, "base64").toString("utf8").trim();
+        if (decoded.startsWith("{")) {
+            cleaned = decoded;
+        }
+    }
+
+    let parsed;
+    try {
+        parsed = JSON.parse(cleaned);
+    } catch {
+        // Handle literal newlines or escaped quotes from env var UIs
+        const repaired = cleaned
+            .replace(/\r?\n/g, "\\n")
+            .replace(/\\"/g, '"');
+        parsed = JSON.parse(repaired);
+    }
+
+    if (typeof parsed === "string") {
+        parsed = JSON.parse(parsed);
+    }
+
+    // Normalize double-escaped "\n" in PEM private_key
+    if (parsed && typeof parsed.private_key === "string") {
+        parsed.private_key = parsed.private_key.replace(/\\n/g, "\n");
+    }
+
+    return parsed;
+};
 
 const ensureFirebaseInitialized = () => {
-    if (firebaseInitAttempted) return firebaseReady;
-    firebaseInitAttempted = true;
+    if (firebaseReady) return true;
     try {
         if (getApps().length > 0) {
             firebaseReady = true;
+            firebaseError = "";
             return true;
         }
-        const rawJson = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim();
-        if (rawJson) {
-            const parsed = JSON.parse(rawJson);
+        const rawInput =
+            process.env.FIREBASE_SERVICE_ACCOUNT_BASE64 ||
+            process.env.FIREBASE_SERVICE_ACCOUNT_JSON ||
+            "";
+        if (String(rawInput).trim()) {
+            const parsed = parseServiceAccount(rawInput);
+            if (!parsed || !parsed.project_id || !parsed.client_email || !parsed.private_key) {
+                firebaseError = "Service account JSON missing required fields (project_id, client_email, private_key)";
+                return false;
+            }
             initializeApp({
                 credential: cert(parsed)
             });
             firebaseReady = true;
+            firebaseError = "";
             return true;
         }
         if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
@@ -30,10 +81,13 @@ const ensureFirebaseInitialized = () => {
                 credential: applicationDefault()
             });
             firebaseReady = true;
+            firebaseError = "";
             return true;
         }
+        firebaseError = "FIREBASE_SERVICE_ACCOUNT_JSON env var is empty or missing";
     } catch (err) {
-        console.warn("Firebase Admin init warning:", err?.message || err);
+        firebaseError = String(err?.message || "Invalid Firebase credential format").slice(0, 160);
+        console.warn("Firebase Admin init warning:", firebaseError);
     }
     return false;
 };
@@ -46,9 +100,11 @@ exports.getNotifications = async (req, res) => {
             .sort({ createdAt: -1 })
             .limit(limit);
 
+        const configured = ensureFirebaseInitialized();
         return res.status(200).json({
             success: true,
-            firebaseConfigured: ensureFirebaseInitialized(),
+            firebaseConfigured: configured,
+            ...(configured ? {} : { firebaseError }),
             count: notifications.length,
             notifications
         });
