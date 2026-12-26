@@ -5,21 +5,27 @@ const uploadFile = async (req, res) => {
         if (!req.file) {
             return res.status(400).json({
                 success: false,
-                message: "Please select an image or video"
+                message: "Please select an image, audio, or video"
             });
         }
 
-        const isImage = req.file.mimetype.startsWith("image/");
-        const isVideo = req.file.mimetype.startsWith("video/");
+        const mime = String(req.file.mimetype || "").toLowerCase();
+        const originalName = String(req.file.originalname || "").toLowerCase();
+        const isImage = mime.startsWith("image/");
+        const isVideo = mime.startsWith("video/");
+        const isAudio =
+            mime.startsWith("audio/") ||
+            /\.(mp3|wav|m4a|ogg|aac|flac)$/.test(originalName);
 
-        if (!isImage && !isVideo) {
+        if (!isImage && !isVideo && !isAudio) {
             return res.status(400).json({
                 success: false,
-                message: "Only images and videos are allowed"
+                message: "Only images, audio (MP3/WAV/M4A), and videos are allowed"
             });
         }
 
-        const resourceType = isVideo ? "video" : "image";
+        // Cloudinary stores audio files under resource_type "video"
+        const resourceType = isVideo || isAudio ? "video" : "image";
 
         const result = await new Promise((resolve, reject) => {
             const stream = cloudinary.uploader.upload_stream(
