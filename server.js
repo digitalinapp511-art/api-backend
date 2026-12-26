@@ -39,6 +39,8 @@ const aiRoutes = require("./routes/aiRoutes");
 const shlokaRoutes = require("./routes/shlokaRoutes");
 const supportRoutes = require("./routes/supportRoutes");
 const scriptureBookRoutes = require("./routes/scriptureBookRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
+const mandirRoutes = require("./routes/mandirRoutes");
 
 const app = express();
 
@@ -86,6 +88,8 @@ app.use("/api/ai", aiRoutes);
 app.use("/api/shlokas", shlokaRoutes);
 app.use("/api/support", supportRoutes);
 app.use("/api/books", scriptureBookRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/mandir", mandirRoutes);
 app.use("/api", progressRoutes);
 
 // Health Check
