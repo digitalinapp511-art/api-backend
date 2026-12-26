@@ -38,6 +38,7 @@ const progressRoutes = require("./routes/progressRoutes");
 const aiRoutes = require("./routes/aiRoutes");
 const shlokaRoutes = require("./routes/shlokaRoutes");
 const supportRoutes = require("./routes/supportRoutes");
+const scriptureBookRoutes = require("./routes/scriptureBookRoutes");
 
 const app = express();
 
@@ -84,6 +85,7 @@ app.use("/api/panchang", panchangRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/shlokas", shlokaRoutes);
 app.use("/api/support", supportRoutes);
+app.use("/api/books", scriptureBookRoutes);
 app.use("/api", progressRoutes);
 
 // Health Check
