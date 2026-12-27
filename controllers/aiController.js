@@ -1,4 +1,5 @@
 const { GoogleGenAI } = require("@google/genai");
+const { retrieveBookPassages } = require("./aiAdvancedController");
 
 const GITA_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
@@ -100,7 +101,7 @@ const getGeminiClient = () => {
 exports.aiChat = async (req, res) => {
     try {
         const body = req.body || {};
-        const { message = "", module = "pandit", previousInteractionId = "" } = body;
+        const { message = "", module = "pandit", previousInteractionId = "", userContext = null } = body;
         const trimmed = String(message).trim();
         const safeModule = module === "gita" ? "gita" : "pandit";
 
@@ -127,13 +128,43 @@ exports.aiChat = async (req, res) => {
         const ai = getGeminiClient();
         if (ai) {
             try {
+                // Inject optional Persistent User Memory context (privacy-controlled by client)
+                let memoryNote = "";
+                if (userContext && typeof userContext === "object") {
+                    const parts = [];
+                    if (userContext.name) parts.push(`नाम: ${String(userContext.name).slice(0, 40)}`);
+                    if (userContext.ishtaDevta) parts.push(`इष्ट देव: ${String(userContext.ishtaDevta).slice(0, 40)}`);
+                    if (userContext.rashi) parts.push(`राशि: ${String(userContext.rashi).slice(0, 30)}`);
+                    if (userContext.jaapStreak) parts.push(`जाप स्ट्रीक: ${Number(userContext.jaapStreak) || 0} दिन`);
+                    if (userContext.birthDate) parts.push(`जन्म तिथि: ${String(userContext.birthDate).slice(0, 20)}`);
+                    if (userContext.birthTime) parts.push(`जन्म समय: ${String(userContext.birthTime).slice(0, 20)}`);
+                    if (userContext.birthPlace) parts.push(`जन्म स्थान: ${String(userContext.birthPlace).slice(0, 40)}`);
+                    if (parts.length) {
+                        memoryNote = `\n\n[भक्त विवरण (स्मृति): ${parts.join(", ")}]`;
+                    }
+                }
+
+                // Inject verified RAG book citations for Gita Guru
+                let ragNote = "";
+                let citations = [];
+                if (safeModule === "gita") {
+                    try {
+                        citations = await retrieveBookPassages(trimmed, 2);
+                        if (citations.length) {
+                            ragNote = `\n\n[सत्यापित ग्रंथ संदर्भ:\n${citations
+                                .map((c, i) => `(${i + 1}) ${c.bookTitle}, पृष्ठ ${c.pageNumber}: ${c.excerpt}`)
+                                .join("\n")}]`;
+                        }
+                    } catch (_) {}
+                }
+
                 const params = {
                     model: GITA_MODEL,
                     system_instruction:
-                        safeModule === "gita"
+                        (safeModule === "gita"
                             ? GITA_SYSTEM_INSTRUCTION
-                            : buildPanditSystemInstruction(),
-                    input: trimmed,
+                            : buildPanditSystemInstruction()) + memoryNote,
+                    input: trimmed + ragNote,
                     store: true
                 };
                 if (typeof previousInteractionId === "string" && previousInteractionId.trim()) {
@@ -146,9 +177,10 @@ exports.aiChat = async (req, res) => {
                     return res.status(200).json({
                         success: true,
                         module: safeModule,
-                        source: "gemini",
+                        source: citations.length ? "gemini-rag" : "gemini",
                         model: GITA_MODEL,
                         interactionId: interaction?.id || "",
+                        citations,
                         reply: text,
                         answer: text
                     });
