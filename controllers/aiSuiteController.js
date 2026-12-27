@@ -569,18 +569,32 @@ exports.moodSearch = async (req, res) => {
 
         const scoreItem = (item, kind) => {
             const hay = `${item.title || ""} ${item.name || ""} ${item.category || ""} ${item.deity || ""} ${item.description || ""} ${item.lyrics || ""} ${item.sanskritText || ""}`.toLowerCase();
+            const audioUrl =
+                (item.audio && typeof item.audio === "object" ? item.audio.url : "") ||
+                item.songUrl ||
+                item.audioUrl ||
+                item.url ||
+                item.fileUrl ||
+                "";
+            const imageUrl =
+                (item.image && typeof item.image === "object" ? item.image.url : "") ||
+                item.imageUrl ||
+                item.thumbnail ||
+                item.coverUrl ||
+                "";
             let score = 0;
             expandedTerms.forEach((term) => {
                 if (hay.includes(term)) score += 2;
             });
+            if (audioUrl) score += 1.5;
             if (score === 0 && kind === "bhajan") score = 0.5;
             return {
                 id: String(item._id),
                 kind,
                 title: item.title || item.name || "भक्ति धुन",
                 subtitle: item.artist || item.category || item.deity || (kind === "ringtone" ? "Ringtone" : kind === "mantra" ? "Mantra" : "Bhajan"),
-                audioUrl: item.audioUrl || item.url || item.fileUrl || "",
-                imageUrl: item.imageUrl || item.thumbnail || item.coverUrl || "",
+                audioUrl,
+                imageUrl,
                 score
             };
         };

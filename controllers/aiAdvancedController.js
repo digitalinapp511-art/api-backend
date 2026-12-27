@@ -108,20 +108,23 @@ const retrieveBookPassages = async (query, limit = 4) => {
         .filter((t) => t.length >= 2);
     if (terms.length === 0) return [];
 
-    const books = await ScriptureBook.find({ isPublished: { $ne: false } })
-        .select("title author category pages")
+    const books = await ScriptureBook.find({ isActive: { $ne: false } })
+        .select("title subtitle category pages")
         .limit(30)
         .lean();
 
     const hits = [];
     books.forEach((book) => {
+        const bookMeta = `${book.title || ""} ${book.subtitle || ""} ${book.category || ""}`.toLowerCase();
         (book.pages || []).forEach((pg, idx) => {
             const heading = String(pg.heading || "").trim();
             const content = String(pg.content || "").trim();
-            const hay = `${book.title || ""} ${heading} ${content}`.toLowerCase();
+            const hay = `${bookMeta} ${heading} ${content}`.toLowerCase();
             let score = 0;
             terms.forEach((t) => {
-                if (hay.includes(t)) score += heading.toLowerCase().includes(t) ? 3 : 1;
+                if (hay.includes(t)) {
+                    score += (bookMeta.includes(t) || heading.toLowerCase().includes(t)) ? 3 : 1;
+                }
             });
             if (score > 0) {
                 hits.push({
