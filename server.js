@@ -42,12 +42,13 @@ const scriptureBookRoutes = require("./routes/scriptureBookRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const mandirRoutes = require("./routes/mandirRoutes");
 const referralRoutes = require("./routes/referralRoutes");
+const aiSuiteRoutes = require("./routes/aiSuiteRoutes");
 
 const app = express();
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "10mb" }));
 
 // Database Connection
 connectDB();
@@ -92,6 +93,7 @@ app.use("/api/books", scriptureBookRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/mandir", mandirRoutes);
 app.use("/api/referral", referralRoutes);
+app.use("/api/ai-suite", aiSuiteRoutes);
 app.use("/api", progressRoutes);
 
 // Health Check
