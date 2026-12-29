@@ -40,6 +40,24 @@ const payUTransactionSchema = new mongoose.Schema(
             trim: true
         },
 
+        phone: {
+            type: String,
+            default: "",
+            trim: true
+        },
+
+        planId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Plan",
+            default: null
+        },
+
+        environment: {
+            type: String,
+            enum: ["test", "production"],
+            default: "test"
+        },
+
         status: {
             type: String,
             enum: ["pending", "success", "failed"],
@@ -49,6 +67,26 @@ const payUTransactionSchema = new mongoose.Schema(
 
         payuPaymentId: {
             type: String,
+            default: null
+        },
+
+        paymentMode: {
+            type: String,
+            default: null
+        },
+
+        rawStatus: {
+            type: String,
+            default: null
+        },
+
+        failureReason: {
+            type: String,
+            default: null
+        },
+
+        paidAt: {
+            type: Date,
             default: null
         },
 
