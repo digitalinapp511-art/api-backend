@@ -1,6 +1,9 @@
 
 const User = require("../models/User");
+const UserProgress = require("../models/UserProgress");
 const mongoose = require("mongoose");
+
+const escapeRegex = (str) => String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // =====================================
 // GET ALL USERS
@@ -16,11 +19,12 @@ const getAllUsers = async (req, res) => {
 
         let filter = {};
 
-        // Search by name or email
-        if (search) {
+        // Search by name or email (safely escaped)
+        if (search && String(search).trim()) {
+            const safeSearch = escapeRegex(String(search).trim());
             filter.$or = [
-                { name: { $regex: search, $options: "i" } },
-                { email: { $regex: search, $options: "i" } }
+                { name: { $regex: safeSearch, $options: "i" } },
+                { email: { $regex: safeSearch, $options: "i" } }
             ];
         }
 
@@ -31,21 +35,53 @@ const getAllUsers = async (req, res) => {
             filter.isBlocked = true;
         }
 
-        const totalUsers = await User.countDocuments(filter);
+        const totalFiltered = await User.countDocuments(filter);
 
-        const users = await User.find(filter)
+        const rawUsers = await User.find(filter)
             .select("-password")
             .sort({ createdAt: -1 })
             .skip(skip)
-            .limit(limit);
+            .limit(limit)
+            .lean();
 
-        const activeUsers = await User.countDocuments({
-            isBlocked: false
+        const userIds = rawUsers.map((u) => u._id);
+        const progressDocs = await UserProgress.find({ user: { $in: userIds } })
+            .select("user ishtaDevtaName jaapToday jaapTotal jaapStreak punyaPoints likhitTotal quizHighScore referralCode referralCount")
+            .lean();
+        const progressMap = new Map(
+            progressDocs.map((p) => [String(p.user), p])
+        );
+
+        const users = rawUsers.map((u) => {
+            const p = progressMap.get(String(u._id));
+            return {
+                ...u,
+                progress: p
+                    ? {
+                          ishtaDevtaName: p.ishtaDevtaName || "श्री राम",
+                          jaapToday: p.jaapToday || 0,
+                          jaapTotal: p.jaapTotal || 0,
+                          jaapStreak: p.jaapStreak || 1,
+                          punyaPoints: p.punyaPoints || 0,
+                          likhitTotal: p.likhitTotal || 0,
+                          quizHighScore: p.quizHighScore || 0,
+                          referralCode: p.referralCode || "",
+                          referralCount: p.referralCount || 0
+                      }
+                    : null
+            };
         });
 
-        const blockedUsers = await User.countDocuments({
-            isBlocked: true
-        });
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+        const [activeUsers, blockedUsers, todaySignups, weekSignups] = await Promise.all([
+            User.countDocuments({ isBlocked: false }),
+            User.countDocuments({ isBlocked: true }),
+            User.countDocuments({ createdAt: { $gte: startOfToday } }),
+            User.countDocuments({ createdAt: { $gte: sevenDaysAgo } })
+        ]);
 
         return res.status(200).json({
             success: true,
@@ -54,13 +90,15 @@ const getAllUsers = async (req, res) => {
             statistics: {
                 totalUsers: activeUsers + blockedUsers,
                 activeUsers,
-                blockedUsers
+                blockedUsers,
+                todaySignups,
+                weekSignups
             },
 
             pagination: {
                 currentPage: page,
-                totalPages: Math.ceil(totalUsers / limit),
-                totalUsers,
+                totalPages: Math.max(1, Math.ceil(totalFiltered / limit)),
+                totalUsers: totalFiltered,
                 limit
             },
 
@@ -93,7 +131,7 @@ const getUserById = async (req, res) => {
             });
         }
 
-        const user = await User.findById(id).select("-password");
+        const user = await User.findById(id).select("-password").lean();
 
         if (!user) {
             return res.status(404).json({
@@ -102,10 +140,15 @@ const getUserById = async (req, res) => {
             });
         }
 
+        const progress = await UserProgress.findOne({ user: user._id }).lean();
+
         return res.status(200).json({
             success: true,
             message: "User details fetched successfully",
-            user
+            user: {
+                ...user,
+                progress: progress || null
+            }
         });
 
     } catch (error) {
