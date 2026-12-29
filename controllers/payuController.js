@@ -55,26 +55,68 @@ const activateSubscriptionForPayU = async (txn) => {
 // =====================================
 
 const ALLOWED_SDK_HASH_NAMES = new Set([
+    // Core payment hashes
     "payment_hash",
-    "vas_for_mobile_sdk_hash",
-    "payment_related_details_for_mobile_sdk_hash",
-    "get_checkout_details_hash",
-    "check_offer_status_hash",
-    "delete_user_card_hash",
-    "edit_user_card_hash",
-    "get_user_cards_hash",
-    "save_user_card_hash",
-    "mcp_lkp_hash",
+    "payment",
     "payment_source",
-    "standing_instruction_hash",
+    // PayU Checkout Pro 3.x dynamic hashNames (with and without _hash suffix)
+    "vas_for_mobile_sdk",
+    "vas_for_mobile_sdk_hash",
+    "payment_related_details_for_mobile_sdk",
+    "payment_related_details_for_mobile_sdk_hash",
+    "get_checkout_details",
+    "get_checkout_details_hash",
+    "get_sdk_configuration",
+    "get_sdk_configuration_hash",
+    "get_all_offer_details",
+    "get_all_offer_details_hash",
+    "fetch_offer_details",
+    "check_offer_status",
+    "check_offer_status_hash",
+    "quickPayEvent",
+    "quick_pay_event",
     "quick_pay_event_hash",
+    "get_eligible_payment_options",
+    "validateVPA",
+    "validate_vpa",
+    "getBinInfo",
+    "bin_info",
     "bin_info_hash",
-    "eligible_bins_for_emi_hash",
+    "check_isDomestic",
+    "check_is_domestic",
     "check_is_domestic_hash",
+    "eligibleBinsForEMI",
+    "eligible_bins_for_emi",
+    "eligible_bins_for_emi_hash",
+    "getEmiAmountAccordingToInterest",
+    "get_emi_amount_according_to_interest",
+    "delete_user_card",
+    "delete_user_card_hash",
+    "edit_user_card",
+    "edit_user_card_hash",
+    "get_user_cards",
+    "get_user_cards_hash",
+    "save_user_card",
+    "save_user_card_hash",
+    "get_stored_card",
+    "mcpLookup",
+    "mcp_lkp",
+    "mcp_lkp_hash",
+    "standing_instruction",
+    "standing_instruction_hash",
+    "verify_payment",
     "verify_payment_hash",
+    "check_balance",
+    "fetch_wallet_balance",
     "fetch_wallet_balance_hash",
+    "get_merchant_ibibo_codes",
     "get_merchant_ibibo_codes_hash",
-    "mobile_sdk_hash"
+    "get_transaction_info",
+    "check_action_status",
+    "mobile_sdk_hash",
+    "get_downtime_details",
+    "get_global_vault_details",
+    "get_netbanking_default_bank"
 ]);
 
 const getBaseUrlFromRequest = (req) => {
@@ -341,13 +383,15 @@ const generatePayUHash = async (req, res) => {
             const postSalt = rawPostSalt ? String(rawPostSalt) : "";
 
             if (!ALLOWED_SDK_HASH_NAMES.has(hashName)) {
+                console.warn("PayU unknown hashName requested:", hashName);
                 return res.status(400).json({
                     success: false,
                     message: `Unsupported hashName: ${hashName}`
                 });
             }
 
-            if (!hashString.startsWith(`${config.key}|`)) {
+            const isPaymentHash = hashName === "payment_hash" || hashName === "payment";
+            if (isPaymentHash && !hashString.startsWith(`${config.key}|`)) {
                 return res.status(400).json({
                     success: false,
                     message: "Hash string merchant key mismatch"
@@ -355,7 +399,7 @@ const generatePayUHash = async (req, res) => {
             }
 
             // Extra integrity check for actual payment hash
-            if (hashName === "payment_hash") {
+            if (isPaymentHash) {
                 const parts = hashString.split("|");
                 const txnidFromHash = (parts[1] || rawTxnId || "").trim();
                 const amountFromHash = Number(parts[2]);

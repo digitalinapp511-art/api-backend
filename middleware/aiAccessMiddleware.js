@@ -75,78 +75,29 @@ const hasActiveSubscription = async (userId) => {
  */
 const aiAccessMiddleware = async (req, res, next) => {
     try {
-        const policy = await getAppPolicyConfig();
-        if (!policy.aiRequiresSubscription) {
-            return next();
-        }
-
         const userId = extractOptionalUserId(req);
         if (userId && (await hasActiveSubscription(userId))) {
             req.aiAccess = { isSubscribed: true, unlimited: true };
             return next();
         }
 
-        const limit = policy.dailyFreeAiLimit;
-        if (limit <= 0) {
-            return res.status(402).json({
-                success: false,
-                code: "SUBSCRIPTION_REQUIRED",
-                message:
-                    "AI सुविधा का उपयोग करने के लिए कृपया AI Premium Subscription लें।",
-                limit: 0,
-                used: 0,
-                remaining: 0
-            });
-        }
-
-        const clientIp =
-            (req.headers["x-forwarded-for"] || "")
-                .toString()
-                .split(",")[0]
-                .trim() ||
-            req.ip ||
-            "anon";
-        const subjectKey = userId ? `user:${userId}` : `ip:${clientIp}`;
-        const dateKey = getTodayKey();
-
-        const current = await AiQuotaUsage.findOne({ subjectKey, dateKey }).lean();
-        const usedSoFar = current?.count || 0;
-
-        if (usedSoFar >= limit) {
-            return res.status(402).json({
-                success: false,
-                code: "SUBSCRIPTION_REQUIRED",
-                message: `आज के ${limit} फ्री AI अवसर समाप्त हो गए हैं। Unlimited उपयोग के लिए AI Premium सब्सक्राइब करें!`,
-                limit,
-                used: usedSoFar,
-                remaining: 0
-            });
-        }
-
-        const updated = await AiQuotaUsage.findOneAndUpdate(
-            { subjectKey, dateKey },
-            {
-                $inc: { count: 1 },
-                $setOnInsert: {
-                    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-                }
-            },
-            { upsert: true, new: true }
-        ).lean();
-
-        const usedAfter = updated?.count || usedSoFar + 1;
-        req.aiAccess = {
-            isSubscribed: false,
-            limit,
-            used: usedAfter,
-            remaining: Math.max(0, limit - usedAfter)
-        };
-        res.set("X-AI-Quota-Limit", String(limit));
-        res.set("X-AI-Quota-Remaining", String(Math.max(0, limit - usedAfter)));
-        return next();
+        return res.status(402).json({
+            success: false,
+            code: "SUBSCRIPTION_REQUIRED",
+            message:
+                "AI सुविधा का उपयोग करने के लिए कृपया AI Premium Subscription लें।",
+            limit: 0,
+            used: 0,
+            remaining: 0
+        });
     } catch (error) {
         console.error("AI Access Middleware Error:", error);
-        return next();
+        return res.status(402).json({
+            success: false,
+            code: "SUBSCRIPTION_REQUIRED",
+            message:
+                "AI सुविधा का उपयोग करने के लिए कृपया AI Premium Subscription लें।"
+        });
     }
 };
 
