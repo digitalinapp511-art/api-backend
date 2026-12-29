@@ -18,8 +18,19 @@ const subscriptionSchema = new mongoose.Schema(
         paymentId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Payment",
-            required: true,
-            unique: true
+            default: undefined
+        },
+
+        payuTransactionId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "PayUTransaction",
+            default: undefined
+        },
+
+        gateway: {
+            type: String,
+            enum: ["razorpay", "payu", "manual"],
+            default: "razorpay"
         },
 
         startDate: {
@@ -55,6 +66,23 @@ subscriptionSchema.index({
     status: 1,
     endDate: 1
 });
+
+// Unique payment references when present
+subscriptionSchema.index(
+    { paymentId: 1 },
+    {
+        unique: true,
+        partialFilterExpression: { paymentId: { $type: "objectId" } }
+    }
+);
+
+subscriptionSchema.index(
+    { payuTransactionId: 1 },
+    {
+        unique: true,
+        partialFilterExpression: { payuTransactionId: { $type: "objectId" } }
+    }
+);
 
 // One active subscription per user
 subscriptionSchema.index(

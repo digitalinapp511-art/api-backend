@@ -14,6 +14,22 @@ const {
     unblockUser
 } = require("../controllers/adminUserController");
 
+const {
+    getAdminAppConfig,
+    updateAdminAppConfig
+} = require("../controllers/appConfigController");
+
+const {
+    listPlans,
+    createPlan,
+    updatePlan,
+    deletePlan,
+    listSubscriptions,
+    grantSubscription,
+    cancelSubscription,
+    listPayUTransactions
+} = require("../controllers/adminSubscriptionController");
+
 // Admin Authentication Middleware
 const authMiddleware = require("../middleware/authMiddleware");
 
@@ -22,6 +38,27 @@ const authMiddleware = require("../middleware/authMiddleware");
 // =====================================
 
 router.post("/login", adminLogin);
+
+// =====================================
+// APP UPDATE & CONFIG
+// =====================================
+
+router.get("/app-config", authMiddleware, getAdminAppConfig);
+router.put("/app-config", authMiddleware, updateAdminAppConfig);
+
+// =====================================
+// SUBSCRIPTIONS & PLANS
+// =====================================
+
+router.get("/plans", authMiddleware, listPlans);
+router.post("/plans", authMiddleware, createPlan);
+router.put("/plans/:id", authMiddleware, updatePlan);
+router.delete("/plans/:id", authMiddleware, deletePlan);
+
+router.get("/subscriptions", authMiddleware, listSubscriptions);
+router.post("/subscriptions/grant", authMiddleware, grantSubscription);
+router.put("/subscriptions/:id/cancel", authMiddleware, cancelSubscription);
+router.get("/payu-transactions", authMiddleware, listPayUTransactions);
 
 // =====================================
 // USER MANAGEMENT

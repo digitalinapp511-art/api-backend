@@ -45,6 +45,7 @@ const referralRoutes = require("./routes/referralRoutes");
 const aiSuiteRoutes = require("./routes/aiSuiteRoutes");
 const aiAdvancedRoutes = require("./routes/aiAdvancedRoutes");
 const analyticsRoutes = require("./routes/analyticsRoutes");
+const appConfigRoutes = require("./routes/appConfigRoutes");
 
 const app = express();
 
@@ -98,6 +99,7 @@ app.use("/api/referral", referralRoutes);
 app.use("/api/ai-suite", aiSuiteRoutes);
 app.use("/api/ai-advanced", aiAdvancedRoutes);
 app.use("/api/analytics", analyticsRoutes);
+app.use("/api/app-config", appConfigRoutes);
 app.use("/api", progressRoutes);
 
 // Health Check

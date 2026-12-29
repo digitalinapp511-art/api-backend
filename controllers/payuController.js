@@ -2,6 +2,45 @@ const crypto = require("crypto");
 const mongoose = require("mongoose");
 const PayUTransaction = require("../models/PayUTransaction");
 const Plan = require("../models/Plan");
+const Subscription = require("../models/Subscription");
+
+// Idempotently activates or returns a Subscription for a verified PayU transaction
+const activateSubscriptionForPayU = async (txn) => {
+    if (!txn || !txn.planId) return null;
+    try {
+        const existing = await Subscription.findOne({ payuTransactionId: txn._id });
+        if (existing) return existing;
+
+        const plan = await Plan.findById(txn.planId);
+        if (!plan) return null;
+
+        await Subscription.updateMany(
+            { userId: txn.userId, status: "active" },
+            { $set: { status: "expired" } }
+        );
+
+        const startDate = new Date();
+        const endDate = new Date(startDate);
+        endDate.setDate(endDate.getDate() + (plan.durationDays || 30));
+
+        const subscription = await Subscription.create({
+            userId: txn.userId,
+            planId: plan._id,
+            payuTransactionId: txn._id,
+            gateway: "payu",
+            startDate,
+            endDate,
+            status: "active"
+        });
+        return subscription;
+    } catch (error) {
+        if (error && error.code === 11000) {
+            return Subscription.findOne({ payuTransactionId: txn._id });
+        }
+        console.error("Activate PayU Subscription Error:", error);
+        return null;
+    }
+};
 
 // =====================================
 // PAYU HELPERS & CONFIG
@@ -425,6 +464,7 @@ const verifyPayUPayment = async (req, res) => {
         }
 
         if (txn.status === "success") {
+            const subscription = await activateSubscriptionForPayU(txn);
             return res.status(200).json({
                 success: true,
                 verified: true,
@@ -434,6 +474,14 @@ const verifyPayUPayment = async (req, res) => {
                 paymentMode: txn.paymentMode,
                 amount: txn.amount,
                 environment: txn.environment,
+                subscription: subscription
+                    ? {
+                        id: subscription._id,
+                        status: subscription.status,
+                        startDate: subscription.startDate,
+                        endDate: subscription.endDate
+                    }
+                    : null,
                 message: "Payment already verified"
             });
         }
@@ -502,6 +550,8 @@ const verifyPayUPayment = async (req, res) => {
             txn.failureReason = null;
             await txn.save();
 
+            const subscription = await activateSubscriptionForPayU(txn);
+
             return res.status(200).json({
                 success: true,
                 verified: true,
@@ -511,7 +561,17 @@ const verifyPayUPayment = async (req, res) => {
                 paymentMode: txn.paymentMode,
                 amount: txn.amount,
                 environment: txn.environment,
-                message: "PayU payment verified successfully"
+                subscription: subscription
+                    ? {
+                        id: subscription._id,
+                        status: subscription.status,
+                        startDate: subscription.startDate,
+                        endDate: subscription.endDate
+                    }
+                    : null,
+                message: subscription
+                    ? "PayU payment verified & subscription activated!"
+                    : "PayU payment verified successfully"
             });
         }
 
@@ -602,6 +662,8 @@ const handlePayUCallback = async (req, res) => {
                     txn.status = "success";
                     txn.paidAt = txn.paidAt || new Date();
                     txn.failureReason = null;
+                    await txn.save();
+                    await activateSubscriptionForPayU(txn);
                 } else if (status === "failure" || status === "failed") {
                     if (txn.status !== "success") {
                         txn.status = "failed";
@@ -609,8 +671,10 @@ const handlePayUCallback = async (req, res) => {
                             body.error_Message || body.field9 || "Payment failed"
                         ).slice(0, 200);
                     }
+                    await txn.save();
+                } else {
+                    await txn.save();
                 }
-                await txn.save();
             }
         }
 

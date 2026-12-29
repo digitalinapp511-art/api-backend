@@ -18,6 +18,10 @@ const getMySubscription = async (req, res) => {
                 "paymentId",
                 "amount currency status razorpayPaymentId"
             )
+            .populate(
+                "payuTransactionId",
+                "amount status payuPaymentId transactionId environment paymentMode"
+            )
             .sort({ createdAt: -1 });
 
         // Check subscription exists
@@ -93,15 +97,27 @@ const getMySubscription = async (req, res) => {
 
                 remainingDays,
 
-                payment: subscription.paymentId
+                gateway: subscription.gateway || "razorpay",
+
+                payment: subscription.payuTransactionId
                     ? {
-                        amount: subscription.paymentId.amount,
-                        currency: subscription.paymentId.currency,
-                        status: subscription.paymentId.status,
+                        amount: subscription.payuTransactionId.amount,
+                        currency: "INR",
+                        status: subscription.payuTransactionId.status,
                         paymentId:
-                            subscription.paymentId.razorpayPaymentId
+                            subscription.payuTransactionId.payuPaymentId ||
+                            subscription.payuTransactionId.transactionId,
+                        environment: subscription.payuTransactionId.environment
                     }
-                    : null
+                    : subscription.paymentId
+                        ? {
+                            amount: subscription.paymentId.amount,
+                            currency: subscription.paymentId.currency,
+                            status: subscription.paymentId.status,
+                            paymentId:
+                                subscription.paymentId.razorpayPaymentId
+                        }
+                        : null
             }
         });
 

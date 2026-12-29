@@ -14,7 +14,7 @@ const planSchema = new mongoose.Schema(
             required: true,
             unique: true,
             uppercase: true,
-            enum: ["MONTHLY", "YEARLY"]
+            trim: true
         },
 
         amount: {
