@@ -843,11 +843,26 @@ const handlePayUCallback = async (req, res) => {
             ? `Transaction ${escapeHtml(txnid)} verified.`
             : `Transaction ${escapeHtml(txnid || "N/A")} status: ${escapeHtml(status || "unknown")}.`;
 
+        // Official PayU CheckoutPro / CustomBrowser JS bridge payload (closes CheckoutActivity cleanly)
+        const safePayloadJson = JSON.stringify({
+            txnid,
+            status: isSuccess ? "success" : status || "failure",
+            mihpayid: body.mihpayid ? String(body.mihpayid) : "",
+            amount,
+            mode: body.mode ? String(body.mode) : "",
+            verified: isSuccess
+        })
+            .replace(/</g, "\\u003c")
+            .replace(/>/g, "\\u003e")
+            .replace(/&/g, "\\u0026");
+
+        const bridgeFn = isSuccess ? "onSuccess" : "onFailure";
+
         return res
             .status(200)
             .set("Content-Type", "text/html; charset=utf-8")
             .send(
-                `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Divine Bhakti - PayU</title></head><body style="font-family:sans-serif;text-align:center;padding:40px 20px;background:#FFF8F0;color:#222;"><h2 style="color:${color};">${heading}</h2><p>${detail}</p><p style="color:#666;font-size:13px;">You may return to the Divine Bhakti app.</p></body></html>`
+                `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Divine Bhakti - PayU</title></head><body style="font-family:sans-serif;text-align:center;padding:40px 20px;background:#FFF8F0;color:#222;"><h2 style="color:${color};">${heading}</h2><p>${detail}</p><p style="color:#666;font-size:13px;">Returning to Divine Bhakti app...</p><script>try{if(window.PayU&&typeof window.PayU.${bridgeFn}==='function'){window.PayU.${bridgeFn}(${JSON.stringify(safePayloadJson)});}}catch(e){}</script></body></html>`
             );
     } catch (error) {
         console.error("PayU Callback Error:", error);
