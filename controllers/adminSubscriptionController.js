@@ -211,10 +211,13 @@ const listSubscriptions = async (req, res) => {
         const [subscriptions, activeCount, expiredCount, cancelledCount, payuStats, rzpStats] =
             await Promise.all([
                 Subscription.find(query)
-                    .populate("userId", "name email")
+                    .populate("userId", "name email createdAt")
                     .populate("planId", "name code amount durationDays")
-                    .populate("paymentId", "amount currency status razorpayPaymentId")
-                    .populate("payuTransactionId", "amount status payuPaymentId transactionId environment paymentMode")
+                    .populate("paymentId", "amount currency status razorpayPaymentId paidAt")
+                    .populate(
+                        "payuTransactionId",
+                        "amount status payuPaymentId transactionId environment paymentMode phone couponCode discountAmount paidAt"
+                    )
                     .sort({ createdAt: -1 })
                     .limit(200),
                 Subscription.countDocuments({ status: "active" }),

@@ -43,7 +43,40 @@ const activateSubscriptionForPayU = async (txn) => {
         return subscription;
     } catch (error) {
         if (error && error.code === 11000) {
-            return Subscription.findOne({ payuTransactionId: txn._id });
+            const found = await Subscription.findOne({ payuTransactionId: txn._id });
+            if (found) return found;
+            // Handle legacy non-partial unique index paymentId_1 if present in existing DB
+            if (error.keyPattern && error.keyPattern.paymentId) {
+                try {
+                    const indexes = await Subscription.collection.indexes();
+                    const legacyIdx = indexes.find(
+                        (i) => i.name === "paymentId_1" && i.unique && !i.partialFilterExpression
+                    );
+                    if (legacyIdx) {
+                        await Subscription.collection.dropIndex("paymentId_1");
+                        await Subscription.syncIndexes();
+                        const plan = await Plan.findById(txn.planId);
+                        if (plan) {
+                            const startDate = new Date();
+                            const endDate = new Date(startDate);
+                            endDate.setDate(endDate.getDate() + (plan.durationDays || 30));
+                            return await Subscription.create({
+                                userId: txn.userId,
+                                planId: plan._id,
+                                payuTransactionId: txn._id,
+                                gateway: "payu",
+                                startDate,
+                                endDate,
+                                status: "active"
+                            });
+                        }
+                    }
+                } catch (idxErr) {
+                    console.error("Legacy paymentId_1 index cleanup failed:", idxErr);
+                }
+            }
+            console.error("Duplicate key prevented PayU Subscription creation:", error.message);
+            return null;
         }
         console.error("Activate PayU Subscription Error:", error);
         return null;

@@ -44,10 +44,17 @@ const signup = async (req, res) => {
             password: hashedPassword
         });
 
+        // Auto-issue JWT token on signup so user does not need to login again
+        const token = process.env.JWT_SECRET
+            ? jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
+                  expiresIn: "7d"
+              })
+            : null;
+
         return res.status(201).json({
             success: true,
             message: "Registration successful",
-
+            token,
             user: {
                 id: user._id,
                 name: user.name,
