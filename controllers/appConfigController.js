@@ -1,4 +1,5 @@
 const AppConfig = require("../models/AppConfig");
+const { clearPolicyCache } = require("../middleware/aiAccessMiddleware");
 
 const DEFAULT_PLAY_STORE_URL =
     "https://play.google.com/store/apps/details?id=in.digitalinapp.divinebhakti&hl=en_IN";
@@ -28,6 +29,12 @@ const formatConfig = (config) => ({
         config.aiRequiresSubscription === undefined
             ? true
             : Boolean(config.aiRequiresSubscription),
+    dailyFreeAiLimit:
+        Number.isInteger(config.dailyFreeAiLimit) ? config.dailyFreeAiLimit : 0,
+    referralThreshold:
+        Number.isInteger(config.referralThreshold) ? config.referralThreshold : 5,
+    referralRewardDays:
+        Number.isInteger(config.referralRewardDays) ? config.referralRewardDays : 7,
     updatedAt: config.updatedAt
 });
 
@@ -139,7 +146,41 @@ const updateAdminAppConfig = async (req, res) => {
             config.aiRequiresSubscription = Boolean(body.aiRequiresSubscription);
         }
 
+        if (body.dailyFreeAiLimit !== undefined) {
+            const limit = Number(body.dailyFreeAiLimit);
+            if (!Number.isInteger(limit) || limit < 0 || limit > 100) {
+                return res.status(400).json({
+                    success: false,
+                    message: "dailyFreeAiLimit must be an integer between 0 and 100"
+                });
+            }
+            config.dailyFreeAiLimit = limit;
+        }
+
+        if (body.referralThreshold !== undefined) {
+            const threshold = Number(body.referralThreshold);
+            if (!Number.isInteger(threshold) || threshold < 1 || threshold > 100) {
+                return res.status(400).json({
+                    success: false,
+                    message: "referralThreshold must be an integer between 1 and 100"
+                });
+            }
+            config.referralThreshold = threshold;
+        }
+
+        if (body.referralRewardDays !== undefined) {
+            const days = Number(body.referralRewardDays);
+            if (!Number.isInteger(days) || days < 1 || days > 365) {
+                return res.status(400).json({
+                    success: false,
+                    message: "referralRewardDays must be an integer between 1 and 365"
+                });
+            }
+            config.referralRewardDays = days;
+        }
+
         await config.save();
+        clearPolicyCache();
 
         return res.status(200).json({
             success: true,

@@ -3,6 +3,8 @@ const mongoose = require("mongoose");
 const PayUTransaction = require("../models/PayUTransaction");
 const Plan = require("../models/Plan");
 const Subscription = require("../models/Subscription");
+const Coupon = require("../models/Coupon");
+const { evaluateCoupon } = require("./couponController");
 
 // Idempotently activates or returns a Subscription for a verified PayU transaction
 const activateSubscriptionForPayU = async (txn) => {
@@ -32,6 +34,12 @@ const activateSubscriptionForPayU = async (txn) => {
             endDate,
             status: "active"
         });
+        if (txn.couponCode) {
+            await Coupon.updateOne(
+                { code: txn.couponCode },
+                { $inc: { usedCount: 1 } }
+            );
+        }
         return subscription;
     } catch (error) {
         if (error && error.code === 11000) {
@@ -187,10 +195,12 @@ const createPayUOrder = async (req, res) => {
         }
 
         const userId = req.user._id;
-        const { planId, productInfo, email, name, phone } = req.body || {};
+        const { planId, productInfo, email, name, phone, couponCode } = req.body || {};
         let amount = Number(req.body?.amount);
         let finalProductInfo = String(productInfo || "Divine Bhakti Payment").trim().slice(0, 100);
         let linkedPlanId = null;
+        let appliedCouponCode = null;
+        let discountAmount = 0;
 
         // If planId is passed, always use trusted DB plan amount
         if (planId) {
@@ -217,6 +227,20 @@ const createPayUOrder = async (req, res) => {
                 success: false,
                 message: "Amount must be between ₹1 and ₹5,00,000"
             });
+        }
+
+        // Apply server-verified coupon discount if provided
+        if (couponCode && String(couponCode).trim()) {
+            const evalRes = await evaluateCoupon(couponCode, amount);
+            if (!evalRes.valid) {
+                return res.status(400).json({
+                    success: false,
+                    message: evalRes.message
+                });
+            }
+            amount = evalRes.finalAmount;
+            appliedCouponCode = evalRes.code;
+            discountAmount = evalRes.discountAmount;
         }
 
         const finalAmount = Number(amount.toFixed(2));
@@ -253,6 +277,8 @@ const createPayUOrder = async (req, res) => {
             name: finalName,
             phone: finalPhone,
             planId: linkedPlanId,
+            couponCode: appliedCouponCode,
+            discountAmount,
             environment: config.env,
             status: "pending"
         });
@@ -264,6 +290,8 @@ const createPayUOrder = async (req, res) => {
             txnId: txn.transactionId,
             amount: formatAmount(txn.amount),
             numericAmount: txn.amount,
+            couponCode: appliedCouponCode,
+            discountAmount,
             productInfo: txn.productInfo,
             email: txn.email,
             name: txn.name,

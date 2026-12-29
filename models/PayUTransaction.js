@@ -52,6 +52,19 @@ const payUTransactionSchema = new mongoose.Schema(
             default: null
         },
 
+        couponCode: {
+            type: String,
+            default: null,
+            uppercase: true,
+            trim: true
+        },
+
+        discountAmount: {
+            type: Number,
+            default: 0,
+            min: 0
+        },
+
         environment: {
             type: String,
             enum: ["test", "production"],

@@ -39,7 +39,8 @@ const userProgressSchema = new mongoose.Schema(
         downloads: { type: [downloadEntrySchema], default: [] },
         referralCode: { type: String, unique: true, sparse: true, trim: true },
         referredBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
-        referralCount: { type: Number, default: 0, min: 0 }
+        referralCount: { type: Number, default: 0, min: 0 },
+        referralPassClaimedCount: { type: Number, default: 0, min: 0 }
     },
     { timestamps: true }
 );

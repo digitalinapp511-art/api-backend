@@ -30,6 +30,13 @@ const {
     listPayUTransactions
 } = require("../controllers/adminSubscriptionController");
 
+const {
+    listCoupons,
+    createCoupon,
+    updateCoupon,
+    deleteCoupon
+} = require("../controllers/couponController");
+
 // Admin Authentication Middleware
 const authMiddleware = require("../middleware/authMiddleware");
 
@@ -59,6 +66,12 @@ router.get("/subscriptions", authMiddleware, listSubscriptions);
 router.post("/subscriptions/grant", authMiddleware, grantSubscription);
 router.put("/subscriptions/:id/cancel", authMiddleware, cancelSubscription);
 router.get("/payu-transactions", authMiddleware, listPayUTransactions);
+
+// Coupons
+router.get("/coupons", authMiddleware, listCoupons);
+router.post("/coupons", authMiddleware, createCoupon);
+router.put("/coupons/:id", authMiddleware, updateCoupon);
+router.delete("/coupons/:id", authMiddleware, deleteCoupon);
 
 // =====================================
 // USER MANAGEMENT

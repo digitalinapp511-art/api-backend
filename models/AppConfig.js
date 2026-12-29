@@ -55,6 +55,24 @@ const appConfigSchema = new mongoose.Schema(
         aiRequiresSubscription: {
             type: Boolean,
             default: true
+        },
+        dailyFreeAiLimit: {
+            type: Number,
+            default: 0,
+            min: 0,
+            max: 100
+        },
+        referralThreshold: {
+            type: Number,
+            default: 5,
+            min: 1,
+            max: 100
+        },
+        referralRewardDays: {
+            type: Number,
+            default: 7,
+            min: 1,
+            max: 365
         }
     },
     { timestamps: true }
