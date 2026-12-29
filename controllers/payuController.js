@@ -687,6 +687,86 @@ const verifyPayUPayment = async (req, res) => {
     }
 };
 
+// Shared server-to-server PayU verify_payment helper
+const verifyAndUpdatePayUTransaction = async (txn, config) => {
+    const command = "verify_payment";
+    const verifyHash = sha512Hex(`${config.key}|${command}|${txn.transactionId}|${config.salt}`);
+    const formBody = new URLSearchParams({
+        key: config.key,
+        command,
+        var1: txn.transactionId,
+        hash: verifyHash
+    });
+
+    const payuResponse = await fetch(config.verifyUrl, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            Accept: "application/json"
+        },
+        body: formBody.toString()
+    });
+
+    const rawText = await payuResponse.text();
+    let data = {};
+    try {
+        data = JSON.parse(rawText);
+    } catch (_) {
+        console.error("PayU verify non-JSON response:", rawText.slice(0, 300));
+        return { error: "Invalid response from PayU verification server", status: "PENDING" };
+    }
+
+    const detail = data?.transaction_details?.[txn.transactionId];
+    txn.lastCheckedAt = new Date();
+
+    if (!detail) {
+        await txn.save();
+        return {
+            verified: false,
+            status: "PENDING",
+            message: data?.msg || "Transaction not yet settled on PayU",
+            txn
+        };
+    }
+
+    const payuStatus = String(detail.status || "").trim().toLowerCase();
+    const payuAmount = Number(detail.amt ?? detail.transaction_amount ?? 0);
+    txn.rawStatus = payuStatus;
+    txn.payuPaymentId = detail.mihpayid ? String(detail.mihpayid) : txn.payuPaymentId;
+    txn.paymentMode = detail.mode ? String(detail.mode) : txn.paymentMode;
+
+    const amountMatches =
+        Number.isFinite(payuAmount) && Math.abs(payuAmount - txn.amount) <= 0.01;
+
+    if (payuStatus === "success" && amountMatches) {
+        txn.status = "success";
+        txn.paidAt = txn.paidAt || new Date();
+        txn.failureReason = null;
+        await txn.save();
+        const subscription = await activateSubscriptionForPayU(txn);
+        return { verified: true, status: "SUCCESS", subscription, txn };
+    }
+
+    if (payuStatus === "failure" || payuStatus === "failed") {
+        if (txn.status !== "success") {
+            txn.status = "failed";
+            txn.failureReason = String(
+                detail.error_Message || detail.field9 || "Payment failed"
+            ).slice(0, 200);
+        }
+        await txn.save();
+        return { verified: false, status: "FAILED", message: txn.failureReason, txn };
+    }
+
+    await txn.save();
+    return {
+        verified: false,
+        status: "PENDING",
+        message: `PayU transaction status: ${payuStatus || "pending"}`,
+        txn
+    };
+};
+
 // =====================================
 // PAYU SURL / FURL CALLBACK (PUBLIC)
 // =====================================
@@ -722,35 +802,41 @@ const handlePayUCallback = async (req, res) => {
             hashValid = safeHexEqual(expectedHash, receivedHash);
         }
 
-        if (hashValid && txnid) {
+        let isSuccess = hashValid && status === "success";
+        if (txnid) {
             const txn = await PayUTransaction.findOne({ transactionId: txnid });
-            if (txn && Math.abs(Number(amount) - txn.amount) <= 0.01) {
-                txn.lastCheckedAt = new Date();
-                txn.rawStatus = status;
-                if (body.mihpayid) txn.payuPaymentId = String(body.mihpayid);
-                if (body.mode) txn.paymentMode = String(body.mode);
+            if (txn) {
+                if (hashValid && Math.abs(Number(amount) - txn.amount) <= 0.01) {
+                    txn.lastCheckedAt = new Date();
+                    txn.rawStatus = status;
+                    if (body.mihpayid) txn.payuPaymentId = String(body.mihpayid);
+                    if (body.mode) txn.paymentMode = String(body.mode);
 
-                if (status === "success") {
-                    txn.status = "success";
-                    txn.paidAt = txn.paidAt || new Date();
-                    txn.failureReason = null;
-                    await txn.save();
-                    await activateSubscriptionForPayU(txn);
-                } else if (status === "failure" || status === "failed") {
-                    if (txn.status !== "success") {
-                        txn.status = "failed";
-                        txn.failureReason = String(
-                            body.error_Message || body.field9 || "Payment failed"
-                        ).slice(0, 200);
+                    if (status === "success") {
+                        txn.status = "success";
+                        txn.paidAt = txn.paidAt || new Date();
+                        txn.failureReason = null;
+                        await txn.save();
+                        await activateSubscriptionForPayU(txn);
+                        isSuccess = true;
+                    } else if (status === "failure" || status === "failed") {
+                        if (txn.status !== "success") {
+                            txn.status = "failed";
+                            txn.failureReason = String(
+                                body.error_Message || body.field9 || "Payment failed"
+                            ).slice(0, 200);
+                        }
+                        await txn.save();
+                    } else {
+                        await txn.save();
                     }
-                    await txn.save();
-                } else {
-                    await txn.save();
+                } else if (config.configured) {
+                    // Fallback: verify directly with PayU server (handles Paytm/UPI intent format differences)
+                    const verified = await verifyAndUpdatePayUTransaction(txn, config);
+                    isSuccess = verified.verified === true;
                 }
             }
         }
-
-        const isSuccess = hashValid && status === "success";
         const heading = isSuccess ? "Payment Successful" : "Payment Status Received";
         const color = isSuccess ? "#1B5E20" : "#B71C1C";
         const detail = isSuccess
@@ -770,9 +856,11 @@ const handlePayUCallback = async (req, res) => {
 };
 
 module.exports = {
+    getPayUConfig,
     getPayUConfigStatus,
     createPayUOrder,
     generatePayUHash,
     verifyPayUPayment,
+    verifyAndUpdatePayUTransaction,
     handlePayUCallback
 };

@@ -4,6 +4,7 @@ const Subscription = require("../models/Subscription");
 const PayUTransaction = require("../models/PayUTransaction");
 const Payment = require("../models/Payment");
 const User = require("../models/User");
+const { getPayUConfig, verifyAndUpdatePayUTransaction } = require("./payuController");
 
 // =====================================
 // ADMIN PLANS CRUD
@@ -365,6 +366,78 @@ const listPayUTransactions = async (req, res) => {
     }
 };
 
+const syncPayUTransactionById = async (req, res) => {
+    try {
+        const config = getPayUConfig(req);
+        if (!config.configured) {
+            return res.status(503).json({
+                success: false,
+                message: "PayU credentials not configured on server"
+            });
+        }
+        const { id } = req.params;
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({ success: false, message: "Invalid transaction ID" });
+        }
+        const txn = await PayUTransaction.findById(id);
+        if (!txn) {
+            return res.status(404).json({ success: false, message: "Transaction not found" });
+        }
+        const result = await verifyAndUpdatePayUTransaction(txn, config);
+        return res.status(200).json({
+            success: true,
+            status: result.status,
+            verified: Boolean(result.verified),
+            message:
+                result.status === "SUCCESS"
+                    ? "Verified as SUCCESS & subscription activated!"
+                    : result.message || `Status: ${result.status}`,
+            transaction: result.txn || txn
+        });
+    } catch (error) {
+        console.error("Admin Sync PayU Txn Error:", error);
+        return res.status(500).json({ success: false, message: "Failed to verify with PayU" });
+    }
+};
+
+const syncAllPendingPayUTransactions = async (req, res) => {
+    try {
+        const config = getPayUConfig(req);
+        if (!config.configured) {
+            return res.status(503).json({
+                success: false,
+                message: "PayU credentials not configured on server"
+            });
+        }
+        const pending = await PayUTransaction.find({ status: "pending" })
+            .sort({ createdAt: -1 })
+            .limit(30);
+
+        let successCount = 0;
+        let failedCount = 0;
+        let pendingCount = 0;
+
+        for (const txn of pending) {
+            const result = await verifyAndUpdatePayUTransaction(txn, config);
+            if (result.status === "SUCCESS") successCount += 1;
+            else if (result.status === "FAILED") failedCount += 1;
+            else pendingCount += 1;
+        }
+
+        return res.status(200).json({
+            success: true,
+            checked: pending.length,
+            successCount,
+            failedCount,
+            pendingCount,
+            message: `Checked ${pending.length}: ${successCount} SUCCESS, ${failedCount} FAILED, ${pendingCount} still pending`
+        });
+    } catch (error) {
+        console.error("Admin Sync All Pending Error:", error);
+        return res.status(500).json({ success: false, message: "Failed to sync pending payments" });
+    }
+};
+
 module.exports = {
     listPlans,
     createPlan,
@@ -373,5 +446,7 @@ module.exports = {
     listSubscriptions,
     grantSubscription,
     cancelSubscription,
-    listPayUTransactions
+    listPayUTransactions,
+    syncPayUTransactionById,
+    syncAllPendingPayUTransactions
 };

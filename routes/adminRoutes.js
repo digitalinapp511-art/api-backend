@@ -27,7 +27,9 @@ const {
     listSubscriptions,
     grantSubscription,
     cancelSubscription,
-    listPayUTransactions
+    listPayUTransactions,
+    syncPayUTransactionById,
+    syncAllPendingPayUTransactions
 } = require("../controllers/adminSubscriptionController");
 
 const {
@@ -66,6 +68,8 @@ router.get("/subscriptions", authMiddleware, listSubscriptions);
 router.post("/subscriptions/grant", authMiddleware, grantSubscription);
 router.put("/subscriptions/:id/cancel", authMiddleware, cancelSubscription);
 router.get("/payu-transactions", authMiddleware, listPayUTransactions);
+router.post("/payu-transactions/sync-pending", authMiddleware, syncAllPendingPayUTransactions);
+router.post("/payu-transactions/:id/verify", authMiddleware, syncPayUTransactionById);
 
 // Coupons
 router.get("/coupons", authMiddleware, listCoupons);
