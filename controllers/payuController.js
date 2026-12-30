@@ -5,6 +5,7 @@ const Plan = require("../models/Plan");
 const Subscription = require("../models/Subscription");
 const Coupon = require("../models/Coupon");
 const { evaluateCoupon } = require("./couponController");
+const { sendMetaEvent } = require("../utils/metaCapi");
 
 // Idempotently activates or returns a Subscription for a verified PayU transaction
 const activateSubscriptionForPayU = async (txn) => {
@@ -39,6 +40,27 @@ const activateSubscriptionForPayU = async (txn) => {
                 { code: txn.couponCode },
                 { $inc: { usedCount: 1 } }
             );
+        }
+        // Server-side Meta CAPI: Purchase (deduplicated with client via event_id = payu_<txnid>)
+        if (txn.environment === "production") {
+            sendMetaEvent({
+                eventName: "Purchase",
+                eventId: `payu_${txn.transactionId}`,
+                user: {
+                    userId: txn.userId,
+                    name: txn.name,
+                    email: txn.email,
+                    phone: txn.phone
+                },
+                customData: {
+                    currency: "INR",
+                    value: Number(txn.amount),
+                    content_name: txn.productInfo || plan.name,
+                    content_ids: [String(plan._id)],
+                    content_type: "product",
+                    order_id: txn.transactionId
+                }
+            });
         }
         return subscription;
     } catch (error) {
@@ -356,6 +378,27 @@ const createPayUOrder = async (req, res) => {
             discountAmount,
             environment: config.env,
             status: "pending"
+        });
+
+        // Server-side Meta CAPI: InitiateCheckout (non-blocking)
+        sendMetaEvent({
+            eventName: "InitiateCheckout",
+            eventId: `ic_${txn.transactionId}`,
+            req,
+            user: {
+                userId,
+                name: finalName,
+                email: finalEmail,
+                phone: finalPhone
+            },
+            customData: {
+                currency: "INR",
+                value: finalAmount,
+                content_name: finalProductInfo,
+                content_ids: linkedPlanId ? [String(linkedPlanId)] : [txn.transactionId],
+                content_type: "product",
+                num_items: 1
+            }
         });
 
         return res.status(201).json({

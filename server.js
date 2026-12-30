@@ -46,6 +46,7 @@ const aiSuiteRoutes = require("./routes/aiSuiteRoutes");
 const aiAdvancedRoutes = require("./routes/aiAdvancedRoutes");
 const analyticsRoutes = require("./routes/analyticsRoutes");
 const appConfigRoutes = require("./routes/appConfigRoutes");
+const metaRoutes = require("./routes/metaRoutes");
 
 const app = express();
 
@@ -100,6 +101,7 @@ app.use("/api/ai-suite", aiSuiteRoutes);
 app.use("/api/ai-advanced", aiAdvancedRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/app-config", appConfigRoutes);
+app.use("/api/meta", metaRoutes);
 app.use("/api", progressRoutes);
 
 // Health Check

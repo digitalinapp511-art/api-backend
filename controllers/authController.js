@@ -4,6 +4,7 @@ const Subscription = require("../models/Subscription");
 
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const { sendMetaEvent } = require("../utils/metaCapi");
 
 // =====================================
 // SIGNUP
@@ -50,6 +51,15 @@ const signup = async (req, res) => {
                   expiresIn: "7d"
               })
             : null;
+
+        // Server-side Meta Conversions API: CompleteRegistration (non-blocking)
+        sendMetaEvent({
+            eventName: "CompleteRegistration",
+            eventId: `reg_${user._id}`,
+            req,
+            user: { userId: user._id, name: user.name, email: user.email },
+            customData: { registration_method: "email", status: true }
+        });
 
         return res.status(201).json({
             success: true,
@@ -174,6 +184,15 @@ const login = async (req, res) => {
             subscription &&
             subscription.status === "active" &&
             subscription.endDate > currentDate;
+
+        // Server-side Meta Conversions API: Login (non-blocking)
+        sendMetaEvent({
+            eventName: "Login",
+            eventId: `login_${user._id}_${Date.now()}`,
+            req,
+            user: { userId: user._id, name: user.name, email: user.email },
+            customData: { method: "email" }
+        });
 
         // =================================
         // LOGIN RESPONSE
